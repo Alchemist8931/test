@@ -1,0 +1,1489 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Orchestrator Dashboard</title>
+  
+  <link href="https://fonts.googleapis.com/css2?family=SN+Pro:ital,wght@0,200..900;1,200..900&display=swap" rel="stylesheet">
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'ink': '#E5E5E5',
+            'ink-light': '#A3A3A3',
+            'ink-muted': '#737373',
+            'gray-mid': '#525252',
+            'gray-light': '#262626',
+            'surface': '#161616',
+            'surface-bright': '#0D0D0D',
+          },
+          fontFamily: {
+            sans: ['SN Pro', 'sans-serif'],
+            display: ['SN Pro', 'sans-serif'],
+            mono: ['SN Pro', 'monospace']
+          }
+        }
+      }
+    }
+  </script>
+  
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  
+  <style>
+    :root {
+      --bg: #0D0D0D;
+      --bg-secondary: #161616;
+      --bg-tertiary: #1A1A1A;
+      --fg: #E5E5E5;
+      --fg-secondary: #A3A3A3;
+      --fg-muted: #737373;
+      --muted: #525252;
+      --card: #1A1A1A;
+      --border: #262626;
+      --border-light: #1F1F1F;
+      --success: #22C55E;
+      --error: #EF4444;
+      --warning: #F59E0B;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    body {
+      font-family: 'SN Pro', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* === LEFT PANEL === */
+    #left-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 24px;
+      padding-right: 424px;
+      position: relative;
+      min-width: 0;
+    }
+
+    #units-container {
+      display: flex;
+      gap: 24px;
+      margin-bottom: 24px;
+      justify-content: flex-start;
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+
+    .unit-group {
+      border-radius: 12px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      background: transparent;
+    }
+
+    .unit-group h3 {
+      font-size: 12px;
+      color: var(--fg-secondary);
+      margin: 0;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      font-weight: 500;
+      opacity: 0.9;
+      font-family: 'SN Pro', sans-serif;
+    }
+
+    .unit-group canvas {
+      border-radius: 8px;
+      display: block;
+      background: transparent !important;
+    }
+
+    #orchestrator-container {
+      width: 400px;
+      height: 400px;
+      background: transparent;
+      border-radius: 16px;
+      position: relative;
+      overflow: visible;
+      align-self: flex-end;
+      border: none;
+      transition: box-shadow 0.4s ease, border-color 0.4s ease;
+    }
+
+    #orchestrator-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border-radius: 16px;
+      background: transparent !important;
+    }
+
+    /* === RIGHT PANEL: Chat === */
+    #chat-panel {
+      width: 400px;
+      height: 100vh;
+      background: var(--bg-secondary);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      right: 0;
+      top: 0;
+      z-index: 100;
+      box-shadow: -4px 0 24px rgba(0,0,0,0.3);
+    }
+
+    #chat-header {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-tertiary);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    #chat-header .status {
+      width: 9px;
+      height: 9px;
+      background: var(--success);
+      border-radius: 50%;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.15);
+      animation: statusPulse 2s infinite;
+    }
+
+    @keyframes statusPulse {
+      0%, 100% { box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.15); }
+      50% { box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); }
+    }
+
+    #chat-header h2 {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--fg);
+      font-family: 'SN Pro', sans-serif;
+    }
+
+    #chat-header .subtitle {
+      font-size: 11px;
+      color: var(--fg-muted);
+      margin-left: auto;
+      font-family: 'SN Pro', sans-serif;
+    }
+
+    #chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .message {
+      max-width: 88%;
+      padding: 11px 15px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.45;
+      animation: messageSlide 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      position: relative;
+      font-family: 'SN Pro', sans-serif;
+    }
+
+    @keyframes messageSlide {
+      from { opacity: 0; transform: translateY(12px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .message.user {
+      align-self: flex-end;
+      background: var(--fg);
+      color: var(--bg);
+      border-bottom-right-radius: 6px;
+      font-weight: 500;
+    }
+
+    .message.orchestrator {
+      align-self: flex-start;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-light);
+      border-bottom-left-radius: 6px;
+      color: var(--fg);
+    }
+
+    .message.system {
+      align-self: center;
+      background: transparent;
+      color: var(--fg-muted);
+      font-size: 12px;
+      max-width: 95%;
+      text-align: center;
+      padding: 6px 12px;
+      border-radius: 20px;
+      border: 1px dashed var(--border);
+    }
+
+    .message .timestamp {
+      font-size: 10px;
+      opacity: 0.5;
+      margin-top: 4px;
+      display: block;
+    }
+
+    #chat-input-area {
+      padding: 14px 18px 18px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-tertiary);
+      display: flex;
+      gap: 10px;
+    }
+
+    #chat-input {
+      flex: 1;
+      padding: 12px 16px;
+      border-radius: 22px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--fg);
+      font-size: 14px;
+      outline: none;
+      transition: all 0.2s ease;
+      font-family: 'SN Pro', sans-serif;
+    }
+
+    #chat-input::placeholder { color: var(--fg-muted); }
+    
+    #chat-input:focus {
+      border-color: rgba(229, 229, 229, 0.4);
+      box-shadow: 0 0 0 3px rgba(229, 229, 229, 0.08);
+    }
+
+    #send-btn {
+      padding: 12px 20px;
+      background: var(--fg);
+      color: var(--bg);
+      border: none;
+      border-radius: 22px;
+      cursor: pointer;
+      font-weight: 500;
+      font-size: 14px;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-family: 'SN Pro', sans-serif;
+    }
+
+    #send-btn:hover { 
+      background: #fff;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(255, 255, 255, 0.15);
+    }
+    
+    #send-btn:active { transform: translateY(0); }
+    
+    #send-btn:disabled { 
+      background: var(--muted); 
+      cursor: not-allowed;
+      opacity: 0.5;
+      transform: none;
+      box-shadow: none;
+      color: var(--bg);
+    }
+
+    /* === PARTICLE OVERLAY === */
+    #particle-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    /* === UNIT PULSE === */
+    .unit-pulse {
+      position: fixed;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 55;
+      animation: pulseFromCenter 0.6s ease-out 3;
+      transform-origin: center center;
+      background: radial-gradient(circle, rgba(255,255,255,0.8) 0%, rgba(255,255,255,0.2) 40%, transparent 70%);
+    }
+
+    @keyframes pulseFromCenter {
+      0% { transform: scale(0.5); opacity: 0.8; }
+      50% { opacity: 0.5; }
+      100% { transform: scale(3); opacity: 0; }
+    }
+
+    /* === ABSORPTION IMPULSE === */
+    .unit-absorb-impulse {
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 56;
+      animation: absorbImpulse 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      background: radial-gradient(circle, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.3) 35%, transparent 65%);
+    }
+
+    @keyframes absorbImpulse {
+      0% { transform: scale(0.3); opacity: 1; }
+      40% { opacity: 0.7; }
+      100% { transform: scale(4); opacity: 0; }
+    }
+
+    /* === EXIT GLOW === */
+    .unit-exit-glow {
+      position: fixed;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 55;
+      animation: exitGlow 0.4s ease-out forwards;
+      background: radial-gradient(circle, rgba(255,255,255,0.7) 0%, transparent 55%);
+    }
+
+    @keyframes exitGlow {
+      0% { transform: scale(0.8); opacity: 0.8; }
+      100% { transform: scale(3); opacity: 0; }
+    }
+
+    /* === ORCHESTRATOR ABSORB FLASH === */
+    .orchestrator-absorb-flash {
+      position: fixed;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 56;
+      animation: orchAbsorb 0.6s ease-out forwards;
+      background: radial-gradient(circle, rgba(255,255,255,0.7) 0%, rgba(255,255,255,0.2) 40%, transparent 70%);
+    }
+
+    @keyframes orchAbsorb {
+      0% { transform: scale(0.5); opacity: 1; }
+      50% { opacity: 0.6; }
+      100% { transform: scale(5); opacity: 0; }
+    }
+
+    /* === ORCHESTRATOR PROCESSING STATE === */
+    .orchestrator-processing #orchestrator-container {
+      box-shadow: 0 0 40px rgba(255, 255, 255, 0.04);
+    }
+
+    /* === SCROLLBAR === */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--fg-muted); }
+
+    .fade-in { animation: fadeIn 0.3s ease forwards; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    /* Responsive */
+    @media (max-width: 1400px) {
+      #left-panel { padding-right: 410px; padding: 16px; }
+      #units-container { gap: 16px; }
+      .unit-group canvas { width: 200px; height: 200px; }
+      #orchestrator-container { width: 360px; height: 360px; }
+    }
+
+    @media (max-width: 1100px) {
+      body { flex-direction: column; }
+      #left-panel { 
+        padding-right: 0; 
+        padding-bottom: 420px;
+        min-height: calc(100vh - 420px);
+      }
+      #chat-panel {
+        width: 100%;
+        height: 420px;
+        border-left: none;
+        border-top: 1px solid var(--border);
+        bottom: 0;
+        top: auto;
+      }
+      #units-container { justify-content: center; }
+      #orchestrator-container { align-self: center; }
+    }
+  </style>
+</head>
+<body class="font-sans">
+
+  <div id="left-panel">
+    <div id="units-container">
+      <div class="unit-group">
+        <h3>🌐 Веб-разработка</h3>
+        <canvas id="unit-canvas-1" width="220" height="220"></canvas>
+      </div>
+      <div class="unit-group">
+        <h3>📋 ТЗ-специалисты</h3>
+        <canvas id="unit-canvas-2" width="220" height="220"></canvas>
+      </div>
+    </div>
+    <div id="orchestrator-container">
+      <canvas id="orchestrator-canvas"></canvas>
+    </div>
+  </div>
+
+  <div id="chat-panel">
+    <div id="chat-header">
+      <div class="status"></div>
+      <h2>🤖 Оркестратор</h2>
+      <span class="subtitle">онлайн</span>
+    </div>
+    <div id="chat-messages">
+      <div class="message system">Система инициализирована. Ожидание задачи...</div>
+    </div>
+    <div id="chat-input-area">
+      <input type="text" id="chat-input" placeholder="Опишите задачу..." autocomplete="off" />
+      <button id="send-btn">Отправить</button>
+    </div>
+  </div>
+
+  <div id="particle-overlay"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =============================================
+    // ORCHESTRATOR 3D CUBE
+    // =============================================
+    const orchestratorCanvas = document.getElementById('orchestrator-canvas');
+    const containerEl = document.getElementById('orchestrator-container');
+    const containerWidth = 400;
+    const containerHeight = 400;
+    
+    const scene = new THREE.Scene();
+    scene.background = null;
+
+    const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
+    camera.position.set(0, -1, 32);
+
+    const renderer = new THREE.WebGLRenderer({ 
+      canvas: orchestratorCanvas, 
+      antialias: true, 
+      alpha: true,
+      premultipliedAlpha: false,
+      powerPreference: 'high-performance'
+    });
+    
+    renderer.setSize(containerWidth, containerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setClearColor(0x000000, 0);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.25;
+    controls.enableZoom = false;
+    controls.enablePan = false;
+    controls.minPolarAngle = Math.PI / 3;
+    controls.maxPolarAngle = Math.PI / 1.5;
+
+    function createShapeGeometry(step = 2.5, maxSegments = 2200) {
+      const positions = [], distances = [];
+      let currentPos = new THREE.Vector3(0, 0, 0);
+      let currentDist = 0;
+      const r = 10.5;
+
+      const isInside = (v) => Math.abs(v.x) < r && Math.abs(v.y) < r && Math.abs(v.z) < r;
+      const isSurface = (v) => {
+        if (!isInside(v)) return false;
+        const dirs = [[step,0,0],[-step,0,0],[0,step,0],[0,-step,0],[0,0,step],[0,0,-step]];
+        return dirs.some(d => !isInside(v.clone().add(new THREE.Vector3(...d))));
+      };
+
+      const findStart = () => {
+        for (let k = 0; k < 100; k++) {
+          const p = new THREE.Vector3(
+            Math.round((Math.random() - 0.5) * 21 / step) * step,
+            Math.round((Math.random() - 0.5) * 21 / step) * step,
+            Math.round((Math.random() - 0.5) * 21 / step) * step
+          );
+          if (isSurface(p)) return p;
+        }
+        return new THREE.Vector3(0, 0, 0);
+      };
+
+      currentPos = findStart();
+      
+      for (let i = 0; i < maxSegments; i++) {
+        const dirs = [[step,0,0],[-step,0,0],[0,step,0],[0,-step,0],[0,0,step],[0,0,-step]].map(d => new THREE.Vector3(...d));
+        const next = currentPos.clone().add(dirs[Math.floor(Math.random() * 6)]);
+        
+        if (isSurface(next)) {
+          positions.push(currentPos.x, currentPos.y, currentPos.z, next.x, next.y, next.z);
+          distances.push(currentDist, currentDist + step);
+          currentDist += step;
+          currentPos.copy(next);
+        } else {
+          currentDist += 35;
+          currentPos = findStart();
+        }
+      }
+      
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('lineDistance', new THREE.Float32BufferAttribute(distances, 1));
+      return geo;
+    }
+
+    const wireVertexShader = `
+      attribute float lineDistance;
+      varying float vDistance;
+      void main() {
+        vDistance = lineDistance;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `;
+
+    const wireFragmentShader = `
+      uniform float uTime;
+      uniform float uSpeed;
+      uniform float uDotLength;
+      uniform float uDotRepeat;
+      uniform float uPulseIntensity;
+      uniform bool uIsProcessing;
+      uniform float uAbsorbGlow;
+      varying float vDistance;
+
+      void main() {
+        float baseAlpha = 0.22;
+        float distState = vDistance - uTime * uSpeed * 12.0;
+        float flow = mod(distState, uDotRepeat * 12.0);
+        float lengthVal = (uDotRepeat * 12.0) * uDotLength;
+        
+        float signal = smoothstep((uDotRepeat * 12.0) - lengthVal, (uDotRepeat * 12.0), flow);
+        if (flow < (uDotRepeat * 12.0) - lengthVal) signal = 0.0;
+
+        float pulse = 0.0;
+        if (uIsProcessing) {
+          pulse = sin(uTime * 6.0) * 0.5 + 0.5;
+          pulse *= uPulseIntensity * 0.35;
+        }
+
+        float finalAlpha = baseAlpha + signal * 0.65 + pulse * 0.4 + uAbsorbGlow * 0.5;
+        gl_FragColor = vec4(1.0, 1.0, 1.0, finalAlpha);
+      }
+    `;
+
+    const wireMaterial = new THREE.ShaderMaterial({
+      vertexShader: wireVertexShader,
+      fragmentShader: wireFragmentShader,
+      uniforms: {
+        uTime: { value: 0 },
+        uSpeed: { value: 0.11 },
+        uDotLength: { value: 0.028 },
+        uDotRepeat: { value: 3.8 },
+        uPulseIntensity: { value: 0 },
+        uIsProcessing: { value: false },
+        uAbsorbGlow: { value: 0 }
+      },
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide
+    });
+
+    const wireGeo = createShapeGeometry();
+    const wireMesh = new THREE.LineSegments(wireGeo, wireMaterial);
+    scene.add(wireMesh);
+
+    // =============================================
+    // EDGE PARTICLES
+    // =============================================
+    const EDGE_PARTICLE_COUNT = 60;
+    const cubeHalf = 10.5;
+
+    const cubeEdges = [];
+    const corners = [];
+    for (let x of [-1, 1]) for (let y of [-1, 1]) for (let z of [-1, 1]) {
+      corners.push(new THREE.Vector3(x * cubeHalf, y * cubeHalf, z * cubeHalf));
+    }
+    for (let i = 0; i < corners.length; i++) {
+      for (let j = i + 1; j < corners.length; j++) {
+        const diff = corners[i].clone().sub(corners[j]);
+        const axes = (diff.x !== 0 ? 1 : 0) + (diff.y !== 0 ? 1 : 0) + (diff.z !== 0 ? 1 : 0);
+        if (axes === 1) cubeEdges.push([corners[i].clone(), corners[j].clone()]);
+      }
+    }
+
+    const edgeParticleGeo = new THREE.BufferGeometry();
+    const epPositions = new Float32Array(EDGE_PARTICLE_COUNT * 3);
+    const epAlphas = new Float32Array(EDGE_PARTICLE_COUNT);
+    edgeParticleGeo.setAttribute('position', new THREE.BufferAttribute(epPositions, 3));
+    edgeParticleGeo.setAttribute('alpha', new THREE.BufferAttribute(epAlphas, 1));
+
+    const edgeParticleVS = `
+      attribute float alpha;
+      varying float vAlpha;
+      void main() {
+        vAlpha = alpha;
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = 3.5 * (20.0 / -mvPos.z);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `;
+
+    const edgeParticleFS = `
+      varying float vAlpha;
+      void main() {
+        float d = length(gl_PointCoord - vec2(0.5));
+        if (d > 0.5) discard;
+        float soft = 1.0 - smoothstep(0.2, 0.5, d);
+        gl_FragColor = vec4(1.0, 1.0, 1.0, vAlpha * soft);
+      }
+    `;
+
+    const edgeParticleMat = new THREE.ShaderMaterial({
+      vertexShader: edgeParticleVS,
+      fragmentShader: edgeParticleFS,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+
+    const edgeParticlePoints = new THREE.Points(edgeParticleGeo, edgeParticleMat);
+    scene.add(edgeParticlePoints);
+
+    const edgeParticles = [];
+    for (let i = 0; i < EDGE_PARTICLE_COUNT; i++) {
+      edgeParticles.push({
+        edgeIdx: Math.floor(Math.random() * cubeEdges.length),
+        t: Math.random(),
+        speed: 0.003 + Math.random() * 0.008,
+        alpha: 0.15 + Math.random() * 0.45,
+        direction: Math.random() > 0.5 ? 1 : -1
+      });
+    }
+
+    function updateEdgeParticles() {
+      const posArr = edgeParticleGeo.attributes.position.array;
+      const alpArr = edgeParticleGeo.attributes.alpha.array;
+
+      for (let i = 0; i < EDGE_PARTICLE_COUNT; i++) {
+        const ep = edgeParticles[i];
+        ep.t += ep.speed * ep.direction;
+        
+        if (ep.t > 1) {
+          ep.t = 1; ep.direction = -1;
+          if (Math.random() < 0.3) {
+            ep.edgeIdx = Math.floor(Math.random() * cubeEdges.length);
+            ep.t = Math.random() > 0.5 ? 0 : 1;
+          }
+        } else if (ep.t < 0) {
+          ep.t = 0; ep.direction = 1;
+          if (Math.random() < 0.3) {
+            ep.edgeIdx = Math.floor(Math.random() * cubeEdges.length);
+            ep.t = Math.random() > 0.5 ? 0 : 1;
+          }
+        }
+        
+        const edge = cubeEdges[ep.edgeIdx];
+        const pos = edge[0].clone().lerp(edge[1], ep.t);
+        
+        posArr[i * 3]     = pos.x;
+        posArr[i * 3 + 1] = pos.y;
+        posArr[i * 3 + 2] = pos.z;
+        alpArr[i] = ep.alpha;
+      }
+      
+      edgeParticleGeo.attributes.position.needsUpdate = true;
+      edgeParticleGeo.attributes.alpha.needsUpdate = true;
+    }
+
+    // --- Processing state ---
+    let isProcessing = false;
+    let orchestratorAbsorbGlow = 0;
+    
+    window.setOrchestratorProcessing = (processing) => {
+      isProcessing = processing;
+      wireMaterial.uniforms.uIsProcessing.value = processing;
+      wireMaterial.uniforms.uPulseIntensity.value = processing ? 1 : 0;
+      wireMaterial.uniforms.uSpeed.value = processing ? 0.35 : 0.11;
+      
+      edgeParticles.forEach(ep => {
+        ep.speed = processing ? (0.006 + Math.random() * 0.016) : (0.003 + Math.random() * 0.008);
+        ep.alpha = processing ? (0.3 + Math.random() * 0.55) : (0.15 + Math.random() * 0.45);
+      });
+      
+      if (processing) {
+        document.body.classList.add('orchestrator-processing');
+      } else {
+        setTimeout(() => {
+          if (!isProcessing) document.body.classList.remove('orchestrator-processing');
+        }, 300);
+      }
+    };
+    
+    // Orchestrator absorb glow — flashes when particles return
+    window.triggerOrchestratorAbsorb = () => {
+      orchestratorAbsorbGlow = 1.0;
+      // Also fire CSS flash on the container center
+      const rect = containerEl.getBoundingClientRect();
+      const flash = document.createElement('div');
+      flash.className = 'orchestrator-absorb-flash';
+      flash.style.cssText = `left:${rect.left + rect.width/2 - 10}px;top:${rect.top + rect.height/2 - 10}px;`;
+      document.body.appendChild(flash);
+      setTimeout(() => flash.remove(), 700);
+    };
+
+    const clock = new THREE.Clock();
+    
+    function animateOrchestrator() {
+      requestAnimationFrame(animateOrchestrator);
+      const elapsed = clock.getElapsedTime();
+      wireMaterial.uniforms.uTime.value = elapsed;
+      
+      // Decay absorb glow
+      if (orchestratorAbsorbGlow > 0) {
+        orchestratorAbsorbGlow *= 0.94;
+        if (orchestratorAbsorbGlow < 0.01) orchestratorAbsorbGlow = 0;
+      }
+      wireMaterial.uniforms.uAbsorbGlow.value = orchestratorAbsorbGlow;
+      
+      updateEdgeParticles();
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animateOrchestrator();
+
+
+    // =============================================
+    // UNIT GRIDS — reworked state machine
+    // States: idle → receiving → working → releasing → idle
+    // =============================================
+    function initUnitCanvas(canvasId, layer1Ratio = 0.25, layer2Ratio = 0.13) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext('2d');
+      
+      const numPointsX = 16;
+      const numPointsY = 16;
+      const pointSize = 8;
+      const gap = 2;
+      const speedFactor = 0.04;
+      const borderRadius = 2;
+
+      const COLOR_PALE_L1 = '#525252';
+      const COLOR_PALE_L2 = '#6b6b6b';
+      const COLOR_ACTIVE = '#FFFFFF';
+
+      canvas.width = 220;
+      canvas.height = 220;
+
+      let points = [];
+      let startX, startY;
+
+      function Point(x, y) {
+        this.x = x; this.y = y;
+        this.baseX = x; this.baseY = y;
+        this.isLayer1 = false; this.isLayer2 = false;
+        
+        // State machine: 'idle' | 'receiving' | 'working' | 'releasing'
+        this.state = 'idle';
+        
+        // Movement
+        this.targetX = x; this.targetY = y;
+        this.velX = 0; this.velY = 0;
+        
+        // Absorption tracking
+        this.absorbedCount = 0;
+        this.expectedParticles = 0;
+        
+        // Working animation
+        this.workTimer = 0;
+        this.workPhase = 0;
+        this.workMoveIndex = 0;
+        this.workMoves = []; // sequence of positions to visit while "working"
+        
+        // Glow
+        this.glowIntensity = 0;
+        this.targetGlow = 0;
+        
+        // Fade for releasing state
+        this.fadeProgress = 0;
+      }
+
+      Point.prototype.draw = function() {
+        let fillColor, shadowBlur = 0, shadowColor = 'transparent';
+        
+        if (this.state === 'receiving') {
+          // White, pulsing gently while waiting for particles
+          fillColor = COLOR_ACTIVE;
+          shadowColor = '#FFFFFF';
+          const pulse = Math.sin(Date.now() * 0.006) * 0.3 + 0.7;
+          shadowBlur = 8 + pulse * 6;
+        } else if (this.state === 'working') {
+          // Bright white with strong glow
+          fillColor = COLOR_ACTIVE;
+          shadowColor = '#FFFFFF';
+          const workPulse = Math.sin(Date.now() * 0.008) * 0.5 + 0.5;
+          shadowBlur = 14 + workPulse * 12;
+        } else if (this.state === 'releasing') {
+          // Fading from white to pale
+          const t = this.fadeProgress;
+          const r = Math.round(255 - (255 - 82) * t); // 82 = 0x52
+          const g = Math.round(255 - (255 - 82) * t);
+          const b = Math.round(255 - (255 - 82) * t);
+          fillColor = `rgb(${r},${g},${b})`;
+          shadowColor = '#FFFFFF';
+          shadowBlur = (1 - t) * 10;
+        } else if (this.isLayer1) {
+          fillColor = COLOR_PALE_L1;
+        } else if (this.isLayer2) {
+          fillColor = COLOR_PALE_L2;
+        } else {
+          return;
+        }
+        
+        ctx.fillStyle = fillColor;
+        ctx.shadowColor = shadowColor;
+        ctx.shadowBlur = shadowBlur;
+        
+        ctx.beginPath();
+        ctx.moveTo(this.x + borderRadius, this.y);
+        ctx.lineTo(this.x + pointSize - borderRadius, this.y);
+        ctx.arcTo(this.x + pointSize, this.y, this.x + pointSize, this.y + borderRadius, borderRadius);
+        ctx.lineTo(this.x + pointSize, this.y + pointSize - borderRadius);
+        ctx.arcTo(this.x + pointSize, this.y + pointSize, this.x + pointSize - borderRadius, this.y + pointSize, borderRadius);
+        ctx.lineTo(this.x + borderRadius, this.y + pointSize);
+        ctx.arcTo(this.x, this.y + pointSize, this.x, this.y + pointSize - borderRadius, borderRadius);
+        ctx.lineTo(this.x, this.y + borderRadius);
+        ctx.arcTo(this.x, this.y, this.x + borderRadius, this.y, borderRadius);
+        ctx.closePath();
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      };
+
+      // Activate: mark as receiving (stay in place, wait for particles)
+      Point.prototype.activate = function(expectedParticleCount) {
+        if (!this.isLayer2 || this.state !== 'idle') return null;
+        
+        this.state = 'receiving';
+        this.absorbedCount = 0;
+        this.expectedParticles = expectedParticleCount || 5;
+        this.fadeProgress = 0;
+        
+        return { 
+          x: this.x + pointSize / 2, 
+          y: this.y + pointSize / 2, 
+          point: this,
+          canvas: canvas
+        };
+      };
+
+      // Called when a particle arrives at this point
+      Point.prototype.onParticleArrived = function() {
+        this.absorbedCount++;
+        if (this.absorbedCount >= this.expectedParticles) {
+          // All absorbed → transition to working
+          this.state = 'working';
+          this.workTimer = 0;
+          this.workMoveIndex = 0;
+          
+          // Generate a random sequence of moves for "working"
+          this.workMoves = [];
+          let curX = this.x, curY = this.y;
+          const moveCount = 3 + Math.floor(Math.random() * 3);
+          for (let i = 0; i < moveCount; i++) {
+            const dir = Math.floor(Math.random() * 4);
+            const dist = (pointSize + gap) * (1 + Math.floor(Math.random() * 2));
+            let nx = curX, ny = curY;
+            switch (dir) {
+              case 0: ny = Math.max(startY, curY - dist); break;
+              case 1: ny = Math.min(startY + (numPointsY - 1) * (pointSize + gap), curY + dist); break;
+              case 2: nx = Math.max(startX, curX - dist); break;
+              case 3: nx = Math.min(startX + (numPointsX - 1) * (pointSize + gap), curX + dist); break;
+            }
+            this.workMoves.push({ x: nx, y: ny });
+            curX = nx; curY = ny;
+          }
+          // Final move: back to base
+          this.workMoves.push({ x: this.baseX, y: this.baseY });
+          
+          // Start first move
+          this._startNextWorkMove();
+          
+          return true; // all absorbed
+        }
+        return false;
+      };
+      
+      Point.prototype._startNextWorkMove = function() {
+        if (this.workMoveIndex >= this.workMoves.length) return;
+        const target = this.workMoves[this.workMoveIndex];
+        this.targetX = target.x;
+        this.targetY = target.y;
+        this.velX = (this.targetX - this.x) * speedFactor;
+        this.velY = (this.targetY - this.y) * speedFactor;
+      };
+
+      // Called when task execution is done — stop, release particles, fade to pale
+      Point.prototype.finishWork = function() {
+        this.state = 'releasing';
+        this.fadeProgress = 0;
+        // Snap to wherever we are
+        this.targetX = this.x;
+        this.targetY = this.y;
+        this.velX = 0;
+        this.velY = 0;
+      };
+      
+      // Get current screen position (for emitting particles from)
+      Point.prototype.getScreenPos = function() {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = rect.width / canvas.width;
+        const scaleY = rect.height / canvas.height;
+        return {
+          x: rect.left + (this.x + pointSize / 2) * scaleX,
+          y: rect.top + (this.y + pointSize / 2) * scaleY
+        };
+      };
+
+      Point.prototype.reset = function() {
+        this.state = 'idle';
+        this.x = this.baseX;
+        this.y = this.baseY;
+        this.targetX = this.baseX;
+        this.targetY = this.baseY;
+        this.velX = 0;
+        this.velY = 0;
+        this.absorbedCount = 0;
+        this.expectedParticles = 0;
+        this.workTimer = 0;
+        this.workMoveIndex = 0;
+        this.workMoves = [];
+        this.fadeProgress = 0;
+      };
+
+      function initializePoints() {
+        points = [];
+        startX = (canvas.width - numPointsX * (pointSize + gap) + gap) / 2;
+        startY = (canvas.height - numPointsY * (pointSize + gap) + gap) / 2;
+
+        for (let x = 0; x < numPointsX; x++) {
+          for (let y = 0; y < numPointsY; y++) {
+            let posX = startX + x * (pointSize + gap);
+            let posY = startY + y * (pointSize + gap);
+            points.push(new Point(posX, posY));
+          }
+        }
+
+        let count1 = Math.floor(numPointsX * numPointsY * layer1Ratio);
+        let count2 = Math.floor(numPointsX * numPointsY * layer2Ratio);
+
+        while (count1 > 0) {
+          let i = Math.floor(Math.random() * points.length);
+          if (!points[i].isLayer1 && !points[i].isLayer2) {
+            points[i].isLayer1 = true; count1--;
+          }
+        }
+        while (count2 > 0) {
+          let i = Math.floor(Math.random() * points.length);
+          if (!points[i].isLayer1 && !points[i].isLayer2) {
+            points[i].isLayer2 = true; count2--;
+          }
+        }
+      }
+
+      function updatePoints() {
+        points.forEach(point => {
+          if (point.state === 'working') {
+            // Move toward current work target
+            const dxLeft = Math.abs(point.targetX - point.x);
+            const dyLeft = Math.abs(point.targetY - point.y);
+            
+            if (dxLeft > 0.5) {
+              point.x += point.velX;
+            } else {
+              point.x = point.targetX;
+            }
+            if (dyLeft > 0.5) {
+              point.y += point.velY;
+            } else {
+              point.y = point.targetY;
+            }
+            
+            // Arrived at current work waypoint
+            if (Math.abs(point.x - point.targetX) < 1 && Math.abs(point.y - point.targetY) < 1) {
+              point.x = point.targetX;
+              point.y = point.targetY;
+              point.workMoveIndex++;
+              if (point.workMoveIndex < point.workMoves.length) {
+                point._startNextWorkMove();
+              }
+              // If we've exhausted moves, just idle in working state until finishWork is called
+            }
+          }
+          
+          if (point.state === 'releasing') {
+            point.fadeProgress = Math.min(point.fadeProgress + 0.025, 1);
+            
+            // Also drift back to base if not there
+            const dx = point.baseX - point.x;
+            const dy = point.baseY - point.y;
+            if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+              point.x += dx * 0.06;
+              point.y += dy * 0.06;
+            }
+            
+            if (point.fadeProgress >= 1 && Math.abs(point.x - point.baseX) < 1 && Math.abs(point.y - point.baseY) < 1) {
+              point.reset();
+            }
+          }
+        });
+      }
+
+      function drawPoints() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        points.forEach(point => point.draw());
+      }
+
+      function animate() {
+        updatePoints();
+        drawPoints();
+        requestAnimationFrame(animate);
+      }
+
+      initializePoints();
+      animate();
+
+      return {
+        canvas,
+        points,
+        canvasToScreen: (cx, cy) => {
+          const rect = canvas.getBoundingClientRect();
+          const scaleX = rect.width / canvas.width;
+          const scaleY = rect.height / canvas.height;
+          return { x: rect.left + cx * scaleX, y: rect.top + cy * scaleY };
+        },
+        activateRandom: (particleCount) => {
+          const available = points.filter(p => p.isLayer2 && p.state === 'idle');
+          if (available.length === 0) return null;
+          const point = available[Math.floor(Math.random() * available.length)];
+          return point.activate(particleCount);
+        },
+        resetAll: () => points.forEach(p => p.reset()),
+        getCanvasRect: () => canvas.getBoundingClientRect()
+      };
+    }
+
+    const unit1 = initUnitCanvas('unit-canvas-1');
+    const unit2 = initUnitCanvas('unit-canvas-2');
+
+
+    // =============================================
+    // P5 PARTICLE SYSTEM
+    // =============================================
+    let taskParticles = [];
+
+    new p5((p) => {
+      p.setup = () => {
+        const cnv = p.createCanvas(window.innerWidth, window.innerHeight);
+        cnv.parent('particle-overlay');
+        p.noStroke();
+        p.blendMode(p.BLEND);
+        p.pixelDensity(1);
+      };
+
+      p.draw = () => {
+        p.clear();
+        for (let i = taskParticles.length - 1; i >= 0; i--) {
+          const pt = taskParticles[i];
+          pt.update();
+          pt.display();
+          if (pt.isDead()) {
+            taskParticles.splice(i, 1);
+          }
+        }
+      };
+
+      p.windowResized = () => p.resizeCanvas(window.innerWidth, window.innerHeight);
+
+      class TaskParticle {
+        constructor(startX, startY, targetX, targetY, unitPoint, mode = 'toUnit') {
+          this.x = startX;
+          this.y = startY;
+          this.targetX = targetX;
+          this.targetY = targetY;
+          this.unitPoint = unitPoint;
+          this.mode = mode; // 'toUnit' or 'toOrchestrator'
+          
+          this.baseAlpha = 255;
+          this.alpha = 0;
+          this.scale = 0;
+          this.targetScale = p.random(2.8, 4.2);
+          this.growSpeed = 0.08;
+          
+          // States: spawning → idling → moving → absorbing → dead
+          this.state = 'spawning';
+          this.idleFrames = 0;
+          this.idleDuration = mode === 'toUnit' ? 40 : 15;
+          
+          const angle = p.atan2(targetY - startY, targetX - startX);
+          const baseSpeed = 1.25;
+          this.vx = p.cos(angle) * baseSpeed + p.random(-0.1, 0.1);
+          this.vy = p.sin(angle) * baseSpeed + p.random(-0.1, 0.1);
+          
+          this.chaosFreq = p.random(0.012, 0.022);
+          this.chaosAmp = p.random(0.25, 0.55);
+          this.chaosOffset = p.random(0, 1000);
+          
+          this.trail = [];
+          this.maxTrail = 6;
+          
+          this.arrived = false;
+          this.absorptionStart = 0;
+          this.absorbedFired = false;
+          
+          // Callbacks
+          this.onAbsorbed = null;
+        }
+
+        update() {
+          if (this.trail.length >= this.maxTrail) this.trail.shift();
+          this.trail.push({ x: this.x, y: this.y, alpha: this.alpha * 0.2 });
+
+          switch (this.state) {
+            case 'spawning':
+              this.scale += this.growSpeed;
+              this.alpha += 12;
+              if (this.scale >= 1) {
+                this.scale = 1;
+                this.alpha = this.baseAlpha;
+                this.state = 'idling';
+              }
+              break;
+              
+            case 'idling':
+              this.idleFrames++;
+              if (this.idleFrames >= this.idleDuration) {
+                this.state = 'moving';
+              }
+              break;
+              
+            case 'moving': {
+              const cx = p.sin(p.frameCount * this.chaosFreq + this.chaosOffset) * this.chaosAmp;
+              const cy = p.cos(p.frameCount * this.chaosFreq * 0.7 + this.chaosOffset) * this.chaosAmp * 0.4;
+              
+              this.x += this.vx + cx;
+              this.y += this.vy + cy;
+              
+              const dx = this.targetX - this.x;
+              const dy = this.targetY - this.y;
+              const dist = Math.sqrt(dx * dx + dy * dy);
+              
+              if (dist > 1.5) {
+                this.x += dx * 0.025;
+                this.y += dy * 0.025;
+              } else if (!this.arrived) {
+                this.arrived = true;
+                this.state = 'absorbing';
+                this.absorptionStart = p.frameCount;
+              }
+              break;
+            }
+              
+            case 'absorbing': {
+              const elapsed = p.frameCount - this.absorptionStart;
+              const progress = Math.min(elapsed / 20, 1);
+              
+              this.scale = p.map(progress, 0, 1, 1, 0);
+              this.alpha = p.map(progress, 0, 1, this.baseAlpha, 0);
+              
+              if (progress < 0.85) {
+                this.x += (this.targetX - this.x) * 0.15;
+                this.y += (this.targetY - this.y) * 0.15;
+              }
+              
+              if (progress >= 1 && !this.absorbedFired) {
+                this.absorbedFired = true;
+                if (this.onAbsorbed) this.onAbsorbed();
+              }
+              break;
+            }
+          }
+        }
+
+        display() {
+          if (this.alpha < 5 || this.scale < 0.05) return;
+          
+          for (let i = 0; i < this.trail.length; i++) {
+            const t = this.trail[i];
+            const trailAlpha = p.map(i, 0, this.trail.length, 5, this.alpha * 0.18);
+            const trailSize = p.map(i, 0, this.trail.length, this.scale * 0.2, this.scale);
+            p.fill(255, 255, 255, trailAlpha);
+            p.ellipse(t.x, t.y, trailSize);
+          }
+          
+          if (this.alpha > 10) {
+            p.drawingContext.shadowBlur = p.map(this.alpha, 0, 255, 0, 14);
+            p.drawingContext.shadowColor = `rgba(255,255,255,${(this.alpha * 0.25 / 255).toFixed(3)})`;
+            p.fill(255, 255, 255, this.alpha);
+            p.ellipse(this.x, this.y, this.scale * this.targetScale);
+            p.drawingContext.shadowBlur = 0;
+          }
+        }
+
+        isDead() { 
+          return this.alpha <= 0 && this.state === 'absorbing'; 
+        }
+      }
+
+      // Send particles from orchestrator → unit
+      window.sendParticlesToUnit = (fromScreenPos, toScreenPos, unitPoint, count, onAllAbsorbed) => {
+        let absorbed = 0;
+        const clusterR = 5;
+        
+        for (let i = 0; i < count; i++) {
+          const angle = p.random(p.TWO_PI);
+          const radius = p.random(0, clusterR) * Math.sqrt(p.random());
+          
+          const pt = new TaskParticle(
+            fromScreenPos.x + Math.cos(angle) * radius, 
+            fromScreenPos.y + Math.sin(angle) * radius, 
+            toScreenPos.x + p.random(-2, 2), 
+            toScreenPos.y + p.random(-2, 2),
+            unitPoint, 'toUnit'
+          );
+          
+          pt.onAbsorbed = () => {
+            // Tell the unit point a particle arrived
+            const allDone = unitPoint.onParticleArrived();
+            absorbed++;
+            if (absorbed >= count && onAllAbsorbed) {
+              onAllAbsorbed();
+            }
+          };
+          
+          taskParticles.push(pt);
+        }
+      };
+      
+      // Send particles from unit → orchestrator
+      window.sendParticlesToOrchestrator = (fromScreenPos, toScreenPos, count, onAllAbsorbed) => {
+        let absorbed = 0;
+        const clusterR = 4;
+        
+        for (let i = 0; i < count; i++) {
+          const angle = p.random(p.TWO_PI);
+          const radius = p.random(0, clusterR) * Math.sqrt(p.random());
+          
+          const pt = new TaskParticle(
+            fromScreenPos.x + Math.cos(angle) * radius, 
+            fromScreenPos.y + Math.sin(angle) * radius, 
+            toScreenPos.x + p.random(-3, 3), 
+            toScreenPos.y + p.random(-3, 3),
+            null, 'toOrchestrator'
+          );
+          
+          pt.onAbsorbed = () => {
+            absorbed++;
+            // Flash on each particle absorption
+            window.triggerOrchestratorAbsorb();
+            if (absorbed >= count && onAllAbsorbed) {
+              onAllAbsorbed();
+            }
+          };
+          
+          taskParticles.push(pt);
+        }
+      };
+      
+      window.triggerUnitPulse = (canvas, canvasX, canvasY, unit) => {
+        const screenPos = unit.canvasToScreen(canvasX, canvasY);
+        const pulse = document.createElement('div');
+        pulse.className = 'unit-pulse';
+        pulse.style.cssText = `left:${screenPos.x - 4}px;top:${screenPos.y - 4}px;width:8px;height:8px;`;
+        document.body.appendChild(pulse);
+        setTimeout(() => pulse.remove(), 2000);
+      };
+      
+      window.triggerAbsorptionImpulse = (canvas, canvasX, canvasY, unit) => {
+        const screenPos = unit.canvasToScreen(canvasX, canvasY);
+        const el = document.createElement('div');
+        el.className = 'unit-absorb-impulse';
+        el.style.cssText = `left:${screenPos.x - 5}px;top:${screenPos.y - 5}px;`;
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 600);
+      };
+      
+      window.triggerExitGlow = (screenX, screenY) => {
+        const el = document.createElement('div');
+        el.className = 'unit-exit-glow';
+        el.style.cssText = `left:${screenX - 6}px;top:${screenY - 6}px;`;
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 500);
+      };
+      
+    }, 'particle-overlay');
+
+
+    // =============================================
+    // CHAT & TASK FLOW — reworked sequence
+    // =============================================
+    const chatMessages = document.getElementById('chat-messages');
+    const chatInput = document.getElementById('chat-input');
+    const sendBtn = document.getElementById('send-btn');
+
+    function getTime() {
+      return new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function addMessage(text, type = 'orchestrator') {
+      const div = document.createElement('div');
+      div.className = `message ${type} fade-in`;
+      div.innerHTML = `${text}<span class="timestamp">${getTime()}</span>`;
+      chatMessages.appendChild(div);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function getOrchestratorCenter() {
+      const rect = containerEl.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    }
+
+    function simulateTaskFlow(targetUnit, unitName, taskText) {
+      sendBtn.disabled = true;
+      chatInput.disabled = true;
+      const PARTICLE_COUNT = 5;
+      
+      addMessage(`🔄 Анализирую: "${taskText}"`, 'system');
+      window.setOrchestratorProcessing(true);
+      
+      setTimeout(() => {
+        addMessage(`📤 Формирую задачу для: ${unitName}`, 'system');
+        
+        // 1) Activate a unit point (enters 'receiving' state — white, stationary)
+        const activation = targetUnit.activateRandom(PARTICLE_COUNT);
+        if (!activation) {
+          addMessage('⚠️ Нет доступных юнитов', 'system');
+          sendBtn.disabled = false;
+          chatInput.disabled = false;
+          window.setOrchestratorProcessing(false);
+          return;
+        }
+        
+        window.triggerUnitPulse(activation.canvas, activation.x, activation.y, targetUnit);
+        addMessage(`⚡ ${unitName}: ожидание...`, 'system');
+        
+        // 2) Send particles from orchestrator → unit
+        setTimeout(() => {
+          const orchCenter = getOrchestratorCenter();
+          const unitScreenPos = targetUnit.canvasToScreen(activation.x, activation.y);
+          
+          window.sendParticlesToUnit(orchCenter, unitScreenPos, activation.point, PARTICLE_COUNT, () => {
+            // 3) All particles absorbed → unit point transitions to 'working' automatically
+            window.triggerAbsorptionImpulse(activation.canvas, activation.x, activation.y, targetUnit);
+            addMessage(`✨ ${unitName}: задача принята`, 'system');
+            addMessage(`🔍 ${unitName}: выполнение...`, 'system');
+            
+            // 4) Wait for "execution" time, then finish work
+            setTimeout(() => {
+              addMessage(`✅ ${unitName}: результат готов`, 'system');
+              
+              // 5) Unit stops working, begins fade to pale, releases particles
+              const unitPoint = activation.point;
+              const releasePos = unitPoint.getScreenPos();
+              unitPoint.finishWork(); // state → 'releasing' (fades to pale)
+              
+              // Exit glow at unit's current screen position
+              window.triggerExitGlow(releasePos.x, releasePos.y);
+              
+              // 6) Particles fly from unit → orchestrator
+              const orchTarget = getOrchestratorCenter();
+              
+              window.sendParticlesToOrchestrator(releasePos, orchTarget, PARTICLE_COUNT, () => {
+                // 7) Orchestrator absorbs — glow handled per-particle
+                window.setOrchestratorProcessing(false);
+                
+                const responses = {
+                  'веб': '🌐 Веб-модуль: архитектура определена, 3 варианта предложено.',
+                  'тз': '📋 Спецификация: 12 функциональных требований, приоритеты расставлены.',
+                  'дизайн': '🎨 Концепт: цветовая схема и ключевые экраны согласованы.',
+                  'база': '🗄️ Модель данных: 8 сущностей, связи и индексы оптимизированы.',
+                  'ап': '🔌 API-контракт: 14 эндпоинтов, схемы валидированы.',
+                  'тест': '🧪 План тестов: 28 сценариев, покрытие критических путей 94%.'
+                };
+                
+                const lower = taskText.toLowerCase();
+                let response = '✨ Результат интегрирован. Готов к следующему шагу.';
+                
+                for (const [key, value] of Object.entries(responses)) {
+                  if (lower.includes(key)) { response = value; break; }
+                }
+                
+                addMessage(response, 'orchestrator');
+                sendBtn.disabled = false;
+                chatInput.disabled = false;
+                chatInput.focus();
+              });
+            }, 4200);
+          });
+        }, 650);
+      }, 450);
+    }
+
+    sendBtn.addEventListener('click', () => {
+      const text = chatInput.value.trim();
+      if (!text) return;
+      
+      addMessage(text, 'user');
+      chatInput.value = '';
+      
+      const lower = text.toLowerCase();
+      
+      if (lower.includes('веб') || lower.includes('сайт') || lower.includes('frontend') || 
+          lower.includes('backend') || lower.includes('react') || lower.includes('vue')) {
+        simulateTaskFlow(unit1, 'Отдел веб-разработки', text);
+      } else if (lower.includes('тз') || lower.includes('техническое') || lower.includes('спецификация') || 
+                 lower.includes('документ') || lower.includes('требования')) {
+        simulateTaskFlow(unit2, 'Специалисты ТЗ', text);
+      } else {
+        const target = Math.random() > 0.5 ? unit1 : unit2;
+        const name = target === unit1 ? 'Отдел веб-разработки' : 'Специалисты ТЗ';
+        simulateTaskFlow(target, name, text);
+      }
+    });
+
+    chatInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter' && !sendBtn.disabled) sendBtn.click();
+    });
+
+    setTimeout(() => addMessage('👋 Система готова', 'orchestrator'), 400);
+    setTimeout(() => addMessage('Опишите задачу — я распределю её между специалистами', 'orchestrator'), 1100);
+  </script>
+</body>
+</html>
